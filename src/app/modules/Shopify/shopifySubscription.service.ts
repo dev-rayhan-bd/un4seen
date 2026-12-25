@@ -195,8 +195,6 @@ export const upgradeUserToMember = async (
               Note: For security, we recommend changing your password from your profile settings after your first login.
             </p>
           `,
-          buttonText: 'OPEN THE APP',
-          buttonLink: 'https://your-app-download-link.com'
         });
 
         await sendEmail({

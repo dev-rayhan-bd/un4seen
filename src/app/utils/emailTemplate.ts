@@ -47,7 +47,7 @@ export const getEmailTemplate = ({
         <!-- Header -->
         <tr>
             <td align="center" style="background: linear-gradient(135deg, #00A3FF 0%, #0057FF 100%); padding: 36px 20px; text-align: center;">
-                <img src="https://res.cloudinary.com/da1uxchgo/image/upload/v1780398927/syndicate_final_logo_Horizontal_1-01_1_1_esy7xf.png" alt="UN4SEEN SYNDICATE" width="180" style="max-width: 180px; width: 100%; height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.3));" />
+                <img src="https://res.cloudinary.com/diekzj5mf/image/upload/v1798193318/un4seen/email-logo.png" alt="UN4SEEN SYNDICATE" width="180" style="max-width: 180px; width: 100%; height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.3));" />
             </td>
         </tr>
         
