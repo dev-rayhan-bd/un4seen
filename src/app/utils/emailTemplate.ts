@@ -97,11 +97,11 @@ export const getEmailTemplate = ({
                     &copy; ${new Date().getFullYear()} UN4SEEN DECALS. ALL RIGHTS RESERVED.
                 </p>
                 <div style="font-size: 12px;">
-                    <a href="#" style="color: #00A3FF !important; text-decoration: none; font-weight: 600; margin: 0 8px;">INSTAGRAM</a>
+                    <a href="https://www.instagram.com/un4seendecals" style="color: #00A3FF !important; text-decoration: none; font-weight: 600; margin: 0 8px;">INSTAGRAM</a>
                     <span style="color: #6b7280 !important;">|</span>
-                    <a href="#" style="color: #00A3FF !important; text-decoration: none; font-weight: 600; margin: 0 8px;">TIKTOK</a>
+                    <a href="https://www.tiktok.com/@un4seendecals" style="color: #00A3FF !important; text-decoration: none; font-weight: 600; margin: 0 8px;">TIKTOK</a>
                     <span style="color: #6b7280 !important;">|</span>
-                    <a href="#" style="color: #00A3FF !important; text-decoration: none; font-weight: 600; margin: 0 8px;">FACEBOOK</a>
+                    <a href="https://www.facebook.com/Un4seendecals" style="color: #00A3FF !important; text-decoration: none; font-weight: 600; margin: 0 8px;">FACEBOOK</a>
                 </div>
             </td>
         </tr>
