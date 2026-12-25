@@ -27,14 +27,8 @@ coverage/
 # Deployment
 .vercel/
 
-# Editor: keep shared settings only.
-# tasks.json is deliberately not ignored, so an auto-run task
-# added to the project shows up in git status.
-.vscode/*
-!.vscode/settings.json
-!.vscode/extensions.json
-!.vscode/launch.json
-!.vscode/tasks.json
+# Editor
+.vscode/
 .idea/
 
 # OS files
@@ -45,3 +39,7 @@ desktop.ini
 # Temporary files
 tmp/
 *.tmp
+
+# Markdown notes: only the README is shared
+*.md
+!README.md
