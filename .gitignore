@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+tsc_output.txt
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+firebase-admin-config.json
+*.pem
+*.key
+
+# User uploads (served from /uploads at runtime)
+/uploads/
+
+# Logs
+logs/
+*.log
+
+# Test coverage
+coverage/
+
+# Deployment
+.vercel/
+
+# Editor: keep shared settings only.
+# tasks.json is deliberately not ignored, so an auto-run task
+# added to the project shows up in git status.
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+tmp/
+*.tmp
