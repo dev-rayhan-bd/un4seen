@@ -26,6 +26,8 @@ const limiter = rateLimit({
   message: 'Too many requests from this IP, please try again after 15 minutes',
   standardHeaders: true, 
   legacyHeaders: false, 
+  // Shopify sends many webhooks from few addresses. They are checked by signature instead.
+  skip: (req) => req.originalUrl.split('?')[0] === '/api/v1/shopify/webhook/order-update',
 });
 app.use('/api', limiter); 
 

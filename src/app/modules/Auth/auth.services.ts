@@ -4,36 +4,33 @@ import AppError from '../../errors/AppError';
 import { UserModel } from '../User/user.model';
 import sendEmail from '../../utils/sendEmail';
 import { getEmailTemplate } from '../../utils/emailTemplate';
+import { generateTempPassword } from '../../utils/generateTempPassword';
 import { createToken, verifyToken } from './auth.utils';
-import { hasSubscriberTag, hasCancellationTag } from '../Shopify/shopifySubscription.service';
-
-const generateRandomPassword = () => {
-  return Math.random().toString(36).slice(-8) + "@MX"; 
-};
+import { createAccountOnce, expireMembershipIfDue } from '../Shopify/shopifySubscription.service';
 
 const registerFromShopify = async (payload: any) => {
   const { email, first_name, last_name, id } = payload;
 
   let user = await UserModel.findOne({ email: email?.toLowerCase()?.trim() });
 
+  // Everyone starts as a guest. Only a paid order gives membership.
   if (!user) {
-    const tempPassword = generateRandomPassword();
-    const isSubscriber = hasSubscriberTag(payload?.tags);
-    const expiresAt = isSubscriber ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) : null;
+    const tempPassword = generateTempPassword();
 
     // auto hash by pre-save 
-    user = await UserModel.create({
+    const account = await createAccountOnce({
       email: email?.toLowerCase()?.trim(),
       firstName: first_name || 'Syndicate',
       lastName: last_name || 'Member',
       shopifyCustomerId: id,
       password: tempPassword, 
       status: 'active', 
-      role: isSubscriber ? 'member' : 'guest',
-      isPremium: isSubscriber,
-      subscriptionStatus: isSubscriber ? 'active' : 'none',
-      subscriptionExpiresAt: expiresAt,
+      role: 'guest',
     });
+    user = account.user;
+
+    // Another webhook created the account first and sent its login details
+    if (!account.created) return user;
 
     // email template
     const html = getEmailTemplate({
@@ -55,7 +52,7 @@ const registerFromShopify = async (payload: any) => {
             <td style="padding: 16px 20px;">
               <div style="color: #cbd5e1 !important; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">Temporary Password</div>
               <div>
-                <span style="color: #ffffff !important; font-size: 16px; font-weight: 700; font-family: 'Courier New', Courier, monospace; letter-spacing: 1.5px; background-color: #0a0a0a; border: 1px solid #00A3FF; padding: 6px 14px; border-radius: 4px; display: inline-block;">${tempPassword}</span>
+                <span style="color: #ffffff !important; font-size: 16px; font-weight: 700; font-family: 'Courier New', Courier, monospace; letter-spacing: 1.5px; background-color: #0a0a0a; border: 1px solid #00A3FF; padding: 6px 14px; border-radius: 4px; display: inline-block; -webkit-user-select: all; user-select: all;">${tempPassword}</span>
               </div>
             </td>
           </tr>
@@ -72,41 +69,6 @@ const registerFromShopify = async (payload: any) => {
         subject: "Your Syndicate Account Credentials", 
         html 
     });
-  } else {
-    // Existing user: Upgrade to member if they have subscriber tags
-    const isSubscriber = hasSubscriberTag(payload?.tags);
-    if (isSubscriber) {
-      const isElevatedRole = user.role === 'admin' || user.role === 'superAdmin';
-      const newRole = isElevatedRole ? user.role : 'member';
-
-      const baseDate =
-        user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt).getTime() > Date.now()
-          ? new Date(user.subscriptionExpiresAt)
-          : new Date();
-      const expiresAt = new Date(baseDate.getTime() + 30 * 24 * 60 * 60 * 1000);
-
-      user = await UserModel.findByIdAndUpdate(
-        user._id,
-        {
-          role: newRole,
-          isPremium: true,
-          subscriptionStatus: 'active',
-          subscriptionExpiresAt: expiresAt,
-          ...(id && !user.shopifyCustomerId ? { shopifyCustomerId: id.toString() } : {}),
-        },
-        { new: true }
-      );
-    } else if (hasCancellationTag(payload?.tags) && user.role === 'member') {
-      user = await UserModel.findByIdAndUpdate(
-        user._id,
-        {
-          role: 'guest',
-          isPremium: false,
-          subscriptionStatus: 'cancelled',
-        },
-        { new: true }
-      );
-    }
   }
 
   return user;
@@ -195,16 +157,7 @@ const loginUser = async (payload: any) => {
   }
 
   // Check if subscription has expired
-  if (
-    user.role === 'member' &&
-    user.subscriptionExpiresAt &&
-    new Date(user.subscriptionExpiresAt).getTime() < Date.now()
-  ) {
-    await UserModel.findByIdAndUpdate(user._id, {
-      role: 'guest',
-      isPremium: false,
-      subscriptionStatus: 'expired',
-    });
+  if (await expireMembershipIfDue(user)) {
     user.role = 'guest';
     user.isPremium = false;
   }
@@ -267,16 +220,7 @@ const refreshToken = async (token: string) => {
   }
 
   // Check if subscription has expired
-  if (
-    user.role === 'member' &&
-    user.subscriptionExpiresAt &&
-    new Date(user.subscriptionExpiresAt).getTime() < Date.now()
-  ) {
-    await UserModel.findByIdAndUpdate(user._id, {
-      role: 'guest',
-      isPremium: false,
-      subscriptionStatus: 'expired',
-    });
+  if (await expireMembershipIfDue(user)) {
     user.role = 'guest';
     user.isPremium = false;
   }

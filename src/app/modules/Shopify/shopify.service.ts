@@ -737,3 +737,27 @@ export const getMyOrdersFromShopify = async (email: string, query: Record<string
     );
   }
 };
+
+const ORDER_FIELDS =
+  'id,email,customer,billing_address,shipping_address,created_at,processed_at,cancelled_at,financial_status,line_items';
+
+/** A customer's orders, used to check membership payments. Throws if Shopify can't be reached. */
+export const fetchCustomerOrders = async (customerId: string): Promise<any[]> => {
+  const accessToken = await getValidShopifyToken();
+  const response = await axios.get(`${SHOPIFY_URL}/orders.json`, {
+    params: { customer_id: customerId, status: 'any', limit: 250, fields: ORDER_FIELDS },
+    headers: { 'X-Shopify-Access-Token': accessToken },
+    timeout: 10000,
+  });
+  return response.data?.orders || [];
+};
+
+export const fetchOrderById = async (orderId: string): Promise<any | null> => {
+  const accessToken = await getValidShopifyToken();
+  const response = await axios.get(`${SHOPIFY_URL}/orders/${encodeURIComponent(orderId)}.json`, {
+    params: { fields: ORDER_FIELDS },
+    headers: { 'X-Shopify-Access-Token': accessToken },
+    timeout: 10000,
+  });
+  return response.data?.order || null;
+};

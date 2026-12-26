@@ -9,6 +9,7 @@ import { verifyToken } from '../modules/Auth/auth.utils';
 
 import { TUserRole } from '../modules/Auth/auth.constant';
 import { UserModel } from '../modules/User/user.model';
+import { expireMembershipIfDue } from '../modules/Shopify/shopifySubscription.service';
 
 
 
@@ -46,16 +47,7 @@ const auth = (...requiredRoles: TUserRole[]) => {
     }
 
     // Check if subscription has expired
-    if (
-      user.role === 'member' &&
-      user.subscriptionExpiresAt &&
-      new Date(user.subscriptionExpiresAt).getTime() < Date.now()
-    ) {
-      await UserModel.findByIdAndUpdate(user._id, {
-        role: 'guest',
-        isPremium: false,
-        subscriptionStatus: 'expired',
-      });
+    if (await expireMembershipIfDue(user)) {
       user.role = 'guest';
       user.isPremium = false;
     }

@@ -16,7 +16,8 @@ import {
   toggleAdminSelection 
 } from './shopify.service';
 import { AuthServices } from '../Auth/auth.services';
-import { processSubscriptionWebhook } from './shopifySubscription.service';
+import { getWebhookCustomer, processSubscriptionWebhook } from './shopifySubscription.service';
+import { claimOnce } from './membership.model';
 
 const generateAdminToken = catchAsync(async (req: Request, res: Response) => {
   const { client_id, client_secret } = req.body;
@@ -145,48 +146,35 @@ const handleShopifyWebhook = catchAsync(async (req: Request, res: Response) => {
   // --- HMAC Signature Verification ---
   const hmacHeader = req.headers['x-shopify-hmac-sha256'];
   const secret = process.env.SHOPIFY_WEBHOOK_SECRET || process.env.SHOPIFY_CLIENT_SECRET || process.env.SHOPIFY_API_SECRET;
-  
-  if (secret && hmacHeader && (req as any).rawBody) {
-    const generatedHash = crypto
-      .createHmac('sha256', secret)
-      .update((req as any).rawBody, 'utf8')
-      .digest('base64');
-      
-    if (generatedHash !== hmacHeader) {
-      console.error(`Invalid Shopify Webhook Signature for topic: ${topic}`);
-      throw new AppError(httpStatus.UNAUTHORIZED, 'Invalid Shopify Signature. Request rejected.');
-    }
-  } else {
-    console.warn(`Shopify Webhook Signature Verification skipped. Missing secret, header or rawBody.`);
-    // Optionally throw error if strictly required:
-    // throw new AppError(httpStatus.UNAUTHORIZED, 'Missing Shopify Signature.');
+
+  // Webhooks grant paid access, so an unsigned request is never accepted
+  if (!secret || typeof hmacHeader !== 'string' || !(req as any).rawBody) {
+    console.error(`Shopify Webhook rejected: missing secret, signature or body for topic: ${topic}`);
+    throw new AppError(httpStatus.UNAUTHORIZED, 'Missing Shopify Signature.');
+  }
+
+  const expected = crypto.createHmac('sha256', secret).update((req as any).rawBody).digest();
+  const received = Buffer.from(hmacHeader, 'base64');
+  if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
+    console.error(`Invalid Shopify Webhook Signature for topic: ${topic}`);
+    throw new AppError(httpStatus.UNAUTHORIZED, 'Invalid Shopify Signature. Request rejected.');
   }
   // -----------------------------------
 
   const payload = req.body;
-  const email = (
-    payload?.email ||
-    payload?.customer?.email ||
-    payload?.order?.email ||
-    payload?.customer_email
-  )?.toLowerCase()?.trim();
-
-  const shopifyCustomerId = (
-    payload?.customer?.id ||
-    payload?.customer_id ||
-    payload?.id
-  )?.toString();
+  const { email, shopifyCustomerId } = getWebhookCustomer(topic || '', payload);
 
   const rawOrderNumber = payload?.name || (payload?.order_number ? `#${payload.order_number}` : payload?.number ? `#${payload.number}` : '');
   const orderNumber = rawOrderNumber ? (rawOrderNumber.startsWith('#') ? rawOrderNumber : `#${rawOrderNumber}`) : 'N/A';
 
   if (topic) {
-    // 1. Process subscription package catch / upgrade / downgrade logic
-    try {
-      await processSubscriptionWebhook(topic, payload);
-    } catch (subErr) {
-      console.error(`[ShopifySubscription] Error processing subscription webhook for topic ${topic}:`, subErr);
-    }
+    // 1. Membership. If this fails, Shopify gets an error and sends the webhook again.
+    const triggeredAt = req.headers['x-shopify-triggered-at'];
+    await processSubscriptionWebhook(
+      topic,
+      payload,
+      Array.isArray(triggeredAt) ? triggeredAt[0] : triggeredAt
+    );
 
     // 2. Existing order notifications & registration handling
     let user = null;
@@ -208,7 +196,8 @@ const handleShopifyWebhook = catchAsync(async (req: Request, res: Response) => {
 
         case 'orders/create':
         case 'orders/paid':
-          await sendNotification(
+          // Shopify sends both for one order, but the customer should hear once
+          if (await claimOnce(`order-confirmed:${payload?.id}`)) await sendNotification(
             userId,
             'Order Confirmed! 🏁',
             `We received your order ${orderNumber}.`,
@@ -218,7 +207,7 @@ const handleShopifyWebhook = catchAsync(async (req: Request, res: Response) => {
 
         case 'fulfillments/create':
         case 'fulfillments/update':
-          await sendNotification(
+          if (await claimOnce(`order-shipped:${payload?.id}`)) await sendNotification(
             userId,
             'Order Shipped! 🚚',
             `Your order ${orderNumber} is on its way.`,
@@ -227,7 +216,7 @@ const handleShopifyWebhook = catchAsync(async (req: Request, res: Response) => {
           break;
 
         case 'orders/cancelled':
-          await sendNotification(
+          if (await claimOnce(`order-cancelled:${payload?.id}`)) await sendNotification(
             userId,
             'Order Cancelled ⚠️',
             `Your order ${orderNumber} has been cancelled.`,

@@ -12,6 +12,7 @@ import { initializeSocket } from './app/utils/socket';
 import { UserModel } from './app/modules/User/user.model';
 import { syncPointValues } from './app/modules/ShredPoints/points.constant';
 import { checkAndDowngradeExpiredUsers } from './app/modules/Shopify/shopifySubscription.service';
+import { MembershipPayment, WebhookClaim } from './app/modules/Shopify/membership.model';
 
 
 
@@ -20,6 +21,8 @@ let server: Server;
 async function main() {
   try {
     await mongoose.connect(config.database_url as string);
+    // The unique indexes must exist before the first webhook arrives
+    await Promise.all([MembershipPayment.init(), WebhookClaim.init()]);
     await UserModel.updateMany({}, { isOnline: false });
  await seedAdmin(); 
     server = app.listen(config.port, () => {

@@ -61,6 +61,9 @@ lastBirthdayRewardYear?: number;
   subscriptionPlan?: string;
   subscriptionStatus?: 'active' | 'cancelled' | 'expired' | 'past_due' | 'none';
   subscriptionExpiresAt?: Date | null;
+  subscriptionPaidUntil?: Date | null;
+  subscriptionEndedAt?: Date | null;
+  subscriptionEndReason?: 'cancelled' | 'past_due' | null;
   shopifySubscriptionContractId?: string;
   createdAt: Date;
   updatedAt: Date

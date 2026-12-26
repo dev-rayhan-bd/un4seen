@@ -66,7 +66,10 @@ const userSchema = new Schema<TUser, UserModelStatic>({
       enum: ['active', 'cancelled', 'expired', 'past_due', 'none'], 
       default: 'none' 
     },
-    subscriptionExpiresAt: { type: Date, default: null },
+    subscriptionExpiresAt: { type: Date, default: null }, // access ends (includes the grace period)
+    subscriptionPaidUntil: { type: Date, default: null }, // end of the last paid period
+    subscriptionEndedAt: { type: Date, default: null }, // last failed payment or cancellation
+    subscriptionEndReason: { type: String, enum: ['cancelled', 'past_due', null], default: null },
     shopifySubscriptionContractId: { type: String, default: '' },
     isDeleted: { type: Boolean, default: false },
 }, { timestamps: true });
